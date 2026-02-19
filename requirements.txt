@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+sse-starlette
+python-dateutil
+pydantic
+aiofiles
+python-multipart
+websockets
+ujson
