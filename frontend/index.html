@@ -65,20 +65,34 @@
         }
 
         /* Chips / Active States */
+        .filter-btn {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
         .filter-btn.active {
             background-color: #E5E5EA;
             /* iOS gray selection */
-            color: #000;
+            color: #1C1C1E;
             font-weight: 600;
         }
 
         .filter-btn.active .icon-dot {
-            transform: scale(1.2);
+            transform: scale(1.1);
+        }
+
+        .source-file-btn.active {
+            background-color: #E5E5EA;
+            color: #007AFF;
+            font-weight: 500;
         }
 
         /* Table Row Hover */
         .log-row:hover {
-            background-color: #F2F2F7;
+            background-color: #F8F8FC;
+        }
+
+        .row-highlight {
+            background-color: #F0F4FF !important;
         }
     </style>
     <script>
@@ -96,7 +110,7 @@
                             orange: '#FF9500',
                             gray: '#8E8E93',
                             text: '#1C1C1E',
-                            subtext: '#3C3C4399' /* standard iOS subtext color */
+                            subtext: '#3C3C4399'
                         }
                     },
                     boxShadow: {
@@ -138,6 +152,15 @@
         </div>
 
         <div class="flex items-center gap-4 w-64 justify-end">
+            <!-- Refresh hint -->
+            <button onclick="connectStream()" class="p-1.5 rounded-md hover:bg-gray-100 text-gray-400 transition-colors"
+                title="Reconnect">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15">
+                    </path>
+                </svg>
+            </button>
             <div class="flex items-center gap-2 px-3 py-1 bg-gray-50 rounded-full border border-gray-100">
                 <span id="connection-status" class="w-2 h-2 rounded-full bg-gray-300"></span>
                 <span id="status-text"
@@ -148,7 +171,8 @@
 
     <div class="flex h-full pt-14">
         <!-- Sidebar -->
-        <aside class="w-64 glass-sidebar flex flex-col p-4 gap-6 shrink-0 z-10" id="sidebar">
+        <aside class="w-64 glass-sidebar flex flex-col p-4 gap-6 shrink-0 z-10 overflow-y-auto custom-scrollbar"
+            id="sidebar">
             <div class="space-y-6">
                 <!-- Search -->
                 <div class="relative group">
@@ -164,41 +188,54 @@
                         placeholder="Search logs...">
                 </div>
 
-                <!-- Filters -->
+                <!-- Main Filters -->
                 <div class="space-y-1">
-                    <h3 class="px-2 text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2">Quick Filters
-                    </h3>
+                    <h3 class="px-2 text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2">Severity</h3>
 
                     <button onclick="toggleFilter('error')" id="btn-filter-error"
-                        class="filter-btn w-full flex items-center px-3 py-2 text-xs font-medium rounded-lg text-gray-600 hover:bg-black/5 transition-all">
-                        <span class="icon-dot w-2 h-2 mr-2.5 rounded-full bg-ios-red/80 transition-transform"></span>
-                        Errors
+                        class="filter-btn w-full flex items-center justify-between px-3 py-2 text-xs font-medium rounded-lg text-gray-600 hover:bg-black/5 transition-all">
+                        <div class="flex items-center">
+                            <span
+                                class="icon-dot w-2 h-2 mr-2.5 rounded-full bg-ios-red/80 transition-transform"></span>
+                            Errors
+                        </div>
+                        <span id="count-error" class="text-[10px] font-mono text-gray-400">0</span>
                     </button>
                     <button onclick="toggleFilter('warning')" id="btn-filter-warning"
-                        class="filter-btn w-full flex items-center px-3 py-2 text-xs font-medium rounded-lg text-gray-600 hover:bg-black/5 transition-all">
-                        <span class="icon-dot w-2 h-2 mr-2.5 rounded-full bg-ios-orange/80 transition-transform"></span>
-                        Warnings
+                        class="filter-btn w-full flex items-center justify-between px-3 py-2 text-xs font-medium rounded-lg text-gray-600 hover:bg-black/5 transition-all">
+                        <div class="flex items-center">
+                            <span
+                                class="icon-dot w-2 h-2 mr-2.5 rounded-full bg-ios-orange/80 transition-transform"></span>
+                            Warnings
+                        </div>
+                        <span id="count-warning" class="text-[10px] font-mono text-gray-400">0</span>
                     </button>
-                    <button onclick="toggleFilter('config')" id="btn-filter-config"
-                        class="filter-btn w-full flex items-center px-3 py-2 text-xs font-medium rounded-lg text-gray-600 hover:bg-black/5 transition-all hidden">
-                        <span class="icon-dot w-2 h-2 mr-2.5 rounded-full bg-ios-green/80 transition-transform"></span>
-                        Config Changes
+                    <button onclick="toggleFilter('info')" id="btn-filter-info"
+                        class="filter-btn w-full flex items-center justify-between px-3 py-2 text-xs font-medium rounded-lg text-gray-600 hover:bg-black/5 transition-all">
+                        <div class="flex items-center">
+                            <span
+                                class="icon-dot w-2 h-2 mr-2.5 rounded-full bg-ios-green/80 transition-transform"></span>
+                            Info / Success
+                        </div>
+                        <span id="count-info" class="text-[10px] font-mono text-gray-400">0</span>
                     </button>
-                    <!-- "All" button implicit by de-selecting -->
                 </div>
-            </div>
 
-            <div class="mt-auto px-2">
-                <div class="p-3 rounded-lg bg-gray-50 border border-gray-100">
-                    <div class="flex items-center gap-2 mb-1">
-                        <svg class="w-3 h-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path>
-                        </svg>
-                        <span class="text-[10px] font-bold text-gray-400 uppercase">Source</span>
+                <!-- Dynamic Source Filters -->
+                <div class="space-y-1 pt-4 border-t border-gray-100" id="source-filters-container">
+                    <h3
+                        class="px-2 text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2 flex justify-between items-center">
+                        Active Sources
+                        <button onclick="clearSourceFilters()"
+                            class="text-ios-blue hover:text-blue-700 text-[9px] font-normal uppercase hidden"
+                            id="clear-sources-btn">Clear</button>
+                    </h3>
+                    <div id="sources-list" class="space-y-0.5">
+                        <!-- Injected JS -->
+                        <div class="px-3 py-2 text-xs text-gray-400 italic">Scanning logs...</div>
                     </div>
-                    <div class="text-[10px] text-gray-500 font-mono truncate" id="log-path-display">...</div>
                 </div>
+
             </div>
         </aside>
 
@@ -206,24 +243,25 @@
         <main class="flex-1 flex flex-col min-w-0 bg-white">
             <!-- Table Header -->
             <div
-                class="flex items-center px-6 py-2 border-b border-gray-200 bg-gray-50/80 backdrop-blur-sm sticky top-0 z-10 text-[10px] font-bold text-gray-400 uppercase tracking-wider cursor-default select-none">
+                class="flex items-center px-6 py-2 border-b border-gray-200 bg-gray-50/90 backdrop-blur-sm sticky top-0 z-10 text-[10px] font-bold text-gray-400 uppercase tracking-wider cursor-default select-none shadow-sm">
                 <div class="w-24 shrink-0">Time</div>
                 <div class="w-20 shrink-0 px-2">Status</div>
                 <div class="flex-1 px-4">Event Details</div>
-                <div class="w-24 text-right">Meta</div>
+                <div class="w-24 text-right">Source</div>
             </div>
 
             <!-- Scrollable Area -->
             <div class="flex-1 overflow-y-auto custom-scrollbar" id="log-container">
-                <div id="logs-list" class="flex flex-col pb-10">
+                <div id="logs-list" class="flex flex-col pb-10 min-h-full">
                     <!-- Rows -->
-                    <div class="p-10 text-center text-gray-300 text-sm font-medium">Initializing...</div>
+                    <div class="p-10 text-center text-gray-300 text-sm font-medium animate-pulse">Initializing
+                        connection...</div>
                 </div>
             </div>
 
             <!-- Jump to Bottom -->
             <button id="scroll-bottom-btn" onclick="scrollToBottom()"
-                class="absolute bottom-8 right-8 bg-black text-white p-3 rounded-full shadow-float opacity-0 transition-all duration-300 hover:scale-105 active:scale-95 z-20 hover:bg-gray-800">
+                class="absolute bottom-8 right-8 bg-black text-white p-3 rounded-full shadow-float opacity-0 transition-all duration-300 hover:scale-105 active:scale-95 z-20 hover:bg-gray-800 border border-gray-700">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
                         d="M19 14l-7 7m0 0l-7-7m7 7V3"></path>
@@ -239,11 +277,11 @@
             id="modal-backdrop" onclick="closeModal()"></div>
 
         <!-- Panel -->
-        <div class="absolute inset-y-0 right-0 w-full md:w-[600px] bg-white shadow-float transform transition-transform translate-x-full ease-out duration-300 flex flex-col"
+        <div class="absolute inset-y-0 right-0 w-full md:w-[600px] bg-white shadow-float transform transition-transform translate-x-full ease-out duration-300 flex flex-col border-l border-gray-100"
             id="modal-panel">
 
             <div
-                class="px-6 h-14 flex items-center justify-between border-b border-gray-100 bg-white/90 backdrop-blur z-10">
+                class="px-6 h-14 flex items-center justify-between border-b border-gray-100 bg-white/95 backdrop-blur z-10">
                 <div class="flex items-center gap-2">
                     <div class="w-1.5 h-4 bg-gray-900 rounded-full"></div>
                     <h3 class="text-sm font-bold text-gray-900">Entry Details</h3>
@@ -264,9 +302,9 @@
                 </div>
             </div>
 
-            <div class="flex-1 overflow-y-auto bg-gray-50/50">
+            <div class="flex-1 overflow-y-auto bg-gray-50/30">
                 <pre id="modal-content"
-                    class="p-6 text-[11px] mono-font text-gray-800 whitespace-pre-wrap break-all leading-6"></pre>
+                    class="p-6 text-[11px] mono-font text-gray-800 whitespace-pre-wrap break-all leading-relaxed"></pre>
             </div>
         </div>
     </div>
@@ -277,7 +315,8 @@
         let logs = [];
         let eventSource = null;
         let isAutoScroll = true;
-        let activeFilters = new Set(); // 'error', 'warning', 'config'
+        let activeFilters = new Set(); // severity filters
+        let activeSourceFile = null; // source file filter
 
         // Elements
         const logContainer = document.getElementById('log-container');
@@ -286,10 +325,10 @@
         const modalBackdrop = document.getElementById('modal-backdrop');
         const modalPanel = document.getElementById('modal-panel');
         const modalContent = document.getElementById('modal-content');
-        const pathDisplay = document.getElementById('log-path-display');
         const searchInput = document.getElementById('search-input');
         const connectionStatus = document.getElementById('connection-status');
         const statusText = document.getElementById('status-text');
+        const sourcesList = document.getElementById('sources-list');
 
         // Functions
         function init() {
@@ -308,9 +347,6 @@
             });
 
             searchInput.addEventListener('input', (e) => {
-                activeFilters.clear(); // Reset structured filters if typing manually? Or keep them?
-                // Let's keep them and filter both.
-                updateFilterUI();
                 renderLogs();
             });
 
@@ -322,29 +358,26 @@
         function switchTab(tab) {
             currentTab = tab;
 
-            // Tab UI Styles
             const btnAudit = document.getElementById('tab-audit');
             const btnSystem = document.getElementById('tab-system');
-            const filterConfig = document.getElementById('btn-filter-config');
 
             // Reset styles
-            [btnAudit, btnSystem].forEach(b => {
-                b.className = "px-6 py-1 rounded-[6px] text-xs font-medium transition-all duration-200 text-gray-500 hover:text-gray-900";
-            });
-
-            const activeClass = "px-6 py-1 rounded-[6px] text-xs font-bold transition-all duration-200 shadow-sm bg-white text-gray-900 border border-black/5";
+            const inactiveClass = "px-6 py-1 rounded-[6px] text-xs font-medium transition-all duration-200 text-gray-500 hover:text-gray-900 cursor-pointer";
+            const activeClass = "px-6 py-1 rounded-[6px] text-xs font-bold transition-all duration-200 shadow-sm bg-white text-gray-900 border border-black/5 cursor-default";
 
             if (tab === 'audit') {
                 btnAudit.className = activeClass;
-                filterConfig.classList.remove('hidden'); // Show config filter
+                btnSystem.className = inactiveClass;
             } else {
                 btnSystem.className = activeClass;
-                filterConfig.classList.add('hidden'); // Hide config filter
+                btnAudit.className = inactiveClass;
             }
 
             activeFilters.clear();
+            activeSourceFile = null;
             searchInput.value = '';
             updateFilterUI();
+            updateSourceFiltersUI();
 
             logsList.innerHTML = '';
             logs = [];
@@ -355,10 +388,9 @@
             if (eventSource) eventSource.close();
             updateStatus('connecting');
 
-            fetch(`/api/logs/${currentTab}?limit=200`)
+            fetch(`/api/logs/${currentTab}?limit=500`)
                 .then(res => res.json())
                 .then(data => {
-                    if (data.path) pathDisplay.innerText = data.path.split('/').pop();
                     if (data.error) {
                         logsList.innerHTML = `<div class="p-20 text-center text-red-500 text-sm font-medium bg-red-50/50 m-4 rounded-xl border border-red-100">${data.error}</div>`;
                         updateStatus('error');
@@ -366,13 +398,14 @@
                     }
 
                     logs = data.logs || [];
+                    processSources();
                     renderLogs();
                     scrollToBottom();
                     startSSE();
                 })
                 .catch(err => {
                     updateStatus('error');
-                    logsList.innerHTML = `<div class="p-20 text-center text-gray-400 text-sm">Connection failed. Retrying...</div>`;
+                    logsList.innerHTML = `<div class="p-20 text-center text-gray-400 text-sm">Connection failed. <a onclick="connectStream()" class="text-blue-500 hover:underline cursor-pointer">Retry</a></div>`;
                 });
         }
 
@@ -385,7 +418,8 @@
                 logs.push({ raw: data.raw, type: currentTab, timestamp: Date.now() / 1000, _new: true });
                 if (logs.length > 2000) logs.shift(); // keep decent history
 
-                renderLogs(); // Only render if new item matches? For simplicity render all
+                processSources(); // update source list if new files appear
+                renderLogs();
                 if (isAutoScroll) scrollToBottom();
             };
 
@@ -412,77 +446,160 @@
             }
         }
 
-        /* --- Filtering Logic --- */
+        /* --- Source Processing --- */
+        let knownSources = new Map(); // filename -> count
+
+        function processSources() {
+            // Aggregates file names from logs
+            knownSources.clear();
+            let errCount = 0, warnCount = 0, infoCount = 0;
+
+            logs.forEach(l => {
+                const data = l.raw;
+                let fileName = 'unknown';
+                let level = 'INFO';
+
+                if (currentTab === 'audit') {
+                    if (data.configPath) fileName = data.configPath.split('/').pop();
+                    else fileName = (data.event || 'general');
+
+                    const res = (data.result || '').toUpperCase();
+                    if (res === 'FAILURE') { level = 'ERROR'; errCount++; }
+                    else if (res.includes('WARN')) { level = 'WARN'; warnCount++; }
+                    else { infoCount++; }
+
+                } else {
+                    if (data._meta && data._meta.path && data._meta.path.fileName) {
+                        fileName = data._meta.path.fileName;
+                    } else {
+                        fileName = 'system';
+                    }
+
+                    const lvl = (data._meta?.logLevelName || '').toUpperCase();
+                    if (lvl === 'ERROR') errCount++;
+                    else if (lvl === 'WARN') warnCount++;
+                    else infoCount++;
+                }
+
+                knownSources.set(fileName, (knownSources.get(fileName) || 0) + 1);
+            });
+
+            // Update Counts UI
+            document.getElementById('count-error').innerText = errCount;
+            document.getElementById('count-warning').innerText = warnCount;
+            document.getElementById('count-info').innerText = infoCount;
+
+            updateSourceFiltersUI();
+        }
+
+        function updateSourceFiltersUI() {
+            if (knownSources.size === 0) {
+                sourcesList.innerHTML = '<div class="px-3 py-2 text-xs text-gray-400 italic">No files detected</div>';
+                return;
+            }
+
+            // Sort by count desc
+            const sorted = Array.from(knownSources.entries()).sort((a, b) => b[1] - a[1]);
+
+            let html = '';
+            sorted.forEach(([name, count]) => {
+                const isActive = activeSourceFile === name;
+                html += `
+                    <button onclick="toggleSourceFilter('${name}')" class="source-file-btn w-full flex items-center justify-between px-3 py-1.5 text-xs text-gray-600 hover:bg-black/5 rounded-md transition-colors ${isActive ? 'active' : ''}">
+                        <div class="flex items-center gap-2 truncate">
+                            <span class="w-1 h-3 rounded-full ${isActive ? 'bg-ios-blue' : 'bg-gray-300'}"></span>
+                            <span class="truncate font-mono">${name}</span>
+                        </div>
+                        <span class="text-[9px] text-gray-400">${count}</span>
+                    </button>
+                `;
+            });
+            sourcesList.innerHTML = html;
+
+            const clearBtn = document.getElementById('clear-sources-btn');
+            if (activeSourceFile) clearBtn.classList.remove('hidden');
+            else clearBtn.classList.add('hidden');
+        }
+
+        function toggleSourceFilter(name) {
+            if (activeSourceFile === name) activeSourceFile = null;
+            else activeSourceFile = name;
+
+            updateSourceFiltersUI();
+            renderLogs();
+        }
+
+        function clearSourceFilters() {
+            activeSourceFile = null;
+            updateSourceFiltersUI();
+            renderLogs();
+        }
+
+        /* --- Main Filtering Logic --- */
 
         function toggleFilter(type) {
-            if (activeFilters.has(type)) {
-                activeFilters.delete(type);
-            } else {
-                activeFilters.add(type);
-            }
+            if (activeFilters.has(type)) activeFilters.delete(type);
+            else activeFilters.add(type);
+
             updateFilterUI();
             renderLogs();
         }
 
         function updateFilterUI() {
-            const btns = ['error', 'warning', 'config'];
-            btns.forEach(type => {
+            ['error', 'warning', 'info'].forEach(type => {
                 const btn = document.getElementById(`btn-filter-${type}`);
-                if (!btn) return;
-
-                if (activeFilters.has(type)) {
-                    btn.classList.add('active');
-                } else {
-                    btn.classList.remove('active');
-                }
+                if (activeFilters.has(type)) btn.classList.add('active');
+                else btn.classList.remove('active');
             });
         }
 
         function renderLogs() {
             const filterText = searchInput.value.toLowerCase();
-            const hasActiveFilters = activeFilters.size > 0;
+            const hasSeverityFilters = activeFilters.size > 0;
 
             const filtered = logs.filter(l => {
                 const data = l.raw;
-                let matchesType = true;
 
-                if (hasActiveFilters) {
-                    matchesType = false;
-                    // Logic: OR between active filters
-                    if (l.type === 'audit') {
-                        const res = (data.result || '').toUpperCase();
-                        const event = (data.event || '').toLowerCase();
+                // 1. Source File Filter
+                if (activeSourceFile) {
+                    let fileName = '';
+                    if (currentTab === 'audit') fileName = data.configPath ? data.configPath.split('/').pop() : (data.event || 'general');
+                    else fileName = data._meta?.path?.fileName || 'system';
 
-                        if (activeFilters.has('error') && res === 'FAILURE') matchesType = true;
-                        if (activeFilters.has('warning') && res === 'WARN') matchesType = true; // if audit has warn
-                        if (activeFilters.has('config') && event.includes('config')) matchesType = true;
-                    } else {
-                        // System
-                        const meta = data._meta || {};
-                        const level = (meta.logLevelName || '').toUpperCase();
-
-                        if (activeFilters.has('error') && level === 'ERROR') matchesType = true;
-                        if (activeFilters.has('warning') && level === 'WARN') matchesType = true;
-                    }
+                    if (fileName !== activeSourceFile) return false;
                 }
 
-                if (!matchesType) return false;
+                // 2. Severity Filter
+                if (hasSeverityFilters) {
+                    let matches = false;
+                    if (l.type === 'audit') {
+                        const res = (data.result || '').toUpperCase();
+                        if (activeFilters.has('error') && res === 'FAILURE') matches = true;
+                        if (activeFilters.has('warning') && res.includes('WARN')) matches = true;
+                        if (activeFilters.has('info') && (res === 'SUCCESS' || res === 'rename')) matches = true;
+                    } else {
+                        const level = (data._meta?.logLevelName || '').toUpperCase();
+                        if (activeFilters.has('error') && level === 'ERROR') matches = true;
+                        if (activeFilters.has('warning') && level === 'WARN') matches = true;
+                        if (activeFilters.has('info') && (level === 'INFO' || level === 'DEBUG')) matches = true;
+                    }
+                    if (!matches) return false;
+                }
 
-                // Text Search
+                // 3. Text Search
                 if (filterText) {
-                    return JSON.stringify(data).toLowerCase().includes(filterText);
+                    if (!JSON.stringify(data).toLowerCase().includes(filterText)) return false;
                 }
 
                 return true;
             });
 
             if (filtered.length === 0) {
-                const msg = (logs.length === 0) ? 'Waiting for logs...' : 'No matches found';
+                const msg = (logs.length === 0) ? 'Waiting for incoming logs...' : 'No matches found';
                 logsList.innerHTML = `<div class="p-20 text-center text-gray-400 text-sm font-medium tracking-wide">${msg}</div>`;
                 return;
             }
 
-            // Render subset for performance
             const visibleLogs = filtered.slice(-200);
             logsList.innerHTML = visibleLogs.map(log => createLogRow(log)).join('');
         }
@@ -501,10 +618,12 @@
 
             let contentSnippet = '';
             let levelBadge = '';
+            let sourceName = '';
 
             if (isAudit) {
                 const result = data.result || 'UNKNOWN';
                 const event = data.event || 'CONFIG';
+                sourceName = data.configPath ? data.configPath.split('/').pop() : '-';
 
                 let textColor = 'text-gray-500';
                 let icon = '';
@@ -530,9 +649,6 @@
                 contentSnippet = `
                     <div class="flex items-center gap-3 min-w-0">
                         <span class="text-xs font-semibold text-gray-900 truncate">${event}</span>
-                        <span class="text-[11px] mono-font text-gray-400 truncate border-l border-gray-200 pl-3">
-                            ${data.configPath ? '...' + data.configPath.slice(-30) : ''}
-                        </span>
                     </div>
                 `;
 
@@ -540,14 +656,15 @@
                 const meta = data._meta || {};
                 const level = meta.logLevelName || 'INFO';
                 const msg = data[0] || '';
+                sourceName = meta.path?.fileName || 'system';
 
                 let badgeClass = 'bg-gray-100 text-gray-500 border-gray-200';
-                if (level === 'ERROR') badgeClass = 'bg-red-50 text-red-600 border-red-100 font-bold';
-                else if (level === 'WARN') badgeClass = 'bg-orange-50 text-orange-600 border-orange-100 font-bold';
-                else if (level === 'INFO') badgeClass = 'bg-green-50 text-green-600 border-green-100 font-medium';
-                else if (level === 'DEBUG') badgeClass = 'bg-blue-50 text-blue-600 border-blue-100 font-medium';
+                if (level === 'ERROR') badgeClass = 'bg-white text-red-600 border-red-200 font-bold shadow-sm';
+                else if (level === 'WARN') badgeClass = 'bg-white text-orange-600 border-orange-200 font-bold shadow-sm';
+                else if (level === 'INFO') badgeClass = 'bg-gray-50 text-green-600 border-gray-200 font-medium';
+                else if (level === 'DEBUG') badgeClass = 'bg-gray-50 text-blue-600 border-gray-200 font-medium';
 
-                levelBadge = `<span class="px-2 py-[2px] rounded-md text-[9px] border ${badgeClass} text-center min-w-[50px] inline-block tracking-wide shadow-sm">${level}</span>`;
+                levelBadge = `<span class="px-2 py-[2px] rounded-md text-[9px] border ${badgeClass} text-center min-w-[50px] inline-block tracking-wide">${level}</span>`;
                 contentSnippet = `<div class="text-[12px] text-gray-700 font-medium truncate leading-relaxed">${msg}</div>`;
             }
 
@@ -559,8 +676,8 @@
                     <div class="w-24 shrink-0 text-[11px] mono-font text-gray-400 group-hover:text-gray-600 transition-colors">${timeStr}</div>
                     <div class="w-20 shrink-0 px-2">${levelBadge}</div>
                     <div class="flex-1 px-4 min-w-0">${contentSnippet}</div>
-                    <div class="w-16 text-right opacity-0 group-hover:opacity-100 transition-opacity">
-                         <svg class="w-4 h-4 text-gray-300 hover:text-ios-blue inline-block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                    <div class="w-24 text-right">
+                         <span class="text-[10px] text-gray-400 font-mono bg-gray-50 px-2 py-0.5 rounded border border-gray-100 truncate inline-block max-w-full group-hover:border-gray-200 transition-colors" title="${sourceName}">${sourceName}</span>
                     </div>
                 </div>
             `;

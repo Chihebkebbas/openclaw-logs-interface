@@ -22,6 +22,7 @@ MOCK_DIR = Path("mock_logs").resolve()
 
 # Default as per user request (User: "~/.openclaw/logs/config-audit.jsonl")
 AUDIT_LOG_DEFAULT = USER_HOME / ".openclaw" / "logs" / "config-audit.jsonl"
+
 SYSTEM_LOG_DIR_DEFAULT = Path("/tmp/openclaw") # User: "/tmp/openclaw/openclaw-YYYY-MM-DD.log"
 
 # Helper to find the active log file
